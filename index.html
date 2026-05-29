@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f0e1a" />
+  <title>Endless Runner</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0e1a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: sans-serif;
+      color: #fff;
+      user-select: none;
+    }
+
+    #wrap {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      background: #0f0e1a;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    canvas { display: block; width: 100%; touch-action: none; }
+
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+    }
+    #hud span { font-size: 13px; color: rgba(255,255,255,0.5); }
+    #hud #scoreDisplay { font-size: 15px; font-weight: 500; color: #fff; }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: #0f0e1a;
+    }
+
+    .screen h1 { font-size: 28px; font-weight: 500; color: #fff; letter-spacing: 0.05em; }
+    .screen p  { font-size: 13px; color: rgba(255,255,255,0.4); text-align: center; }
+
+    .btn {
+      background: transparent;
+      border: 0.5px solid rgba(255,255,255,0.25);
+      color: #fff;
+      font-size: 14px;
+      padding: 10px 28px;
+      border-radius: 8px;
+      cursor: pointer;
+      min-width: 160px;
+    }
+    .btn:hover  { background: rgba(255,255,255,0.07); }
+    .btn.primary { background: #534AB7; border-color: #534AB7; }
+    .btn.primary:hover { background: #3C3489; border-color: #3C3489; }
+    .btn.danger  { border-color: rgba(216,90,48,0.5); color: #F0997B; }
+    .btn.danger:hover { background: rgba(216,90,48,0.1); }
+
+    .stats { display: flex; gap: 32px; margin: 4px 0 8px; }
+    .stat { text-align: center; }
+    .stat .val { font-size: 24px; font-weight: 500; color: #fff; }
+    .stat .lbl { font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+    .sep  { width: 0.5px; background: rgba(255,255,255,0.12); height: 48px; }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 220px;
+      font-size: 13px;
+      color: rgba(255,255,255,0.7);
+    }
+
+    .toggle {
+      width: 40px; height: 22px;
+      border-radius: 11px;
+      border: 0.5px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08);
+      cursor: pointer;
+      position: relative;
+      transition: background 0.2s;
+    }
+    .toggle.on { background: #534AB7; border-color: #534AB7; }
+    .toggle::after {
+      content: '';
+      position: absolute;
+      top: 3px; left: 3px;
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: left 0.2s;
+    }
+    .toggle.on::after { left: 21px; }
+
+    select {
+      background: #1a1929;
+      border: 0.5px solid rgba(255,255,255,0.2);
+      color: #fff;
+      font-size: 13px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gc"></canvas>
+  <div id="hud">
+    <span id="scoreDisplay">Score: 0</span>
+    <span id="hint">Space / tap to jump</span>
+    <span id="hiDisplay">Best: 0</span>
+  </div>
+
+  <!-- Start screen -->
+  <div id="startScreen" class="screen">
+    <h1>Endless Runner</h1>
+    <div class="stats">
+      <div class="stat">
+        <div class="val" id="smHi">0</div>
+        <div class="lbl">best score</div>
+      </div>
+      <div class="sep"></div>
+      <div class="stat">
+        <div class="val" id="smRuns">0</div>
+        <div class="lbl">total runs</div>
+      </div>
+    </div>
+    <button class="btn primary" id="btnPlay">Play</button>
+    <button class="btn" id="btnSettings">Settings</button>
+  </div>
+
+  <!-- Settings screen -->
+  <div id="settingsScreen" class="screen" style="display:none">
+    <h1 style="font-size:20px">Settings</h1>
+    <div style="display:flex;flex-direction:column;gap:14px;margin:4px 0">
+      <div class="setting-row">
+        Particles
+        <div class="toggle on" id="tParticles"></div>
+      </div>
+      <div class="setting-row">
+        Speed boost
+        <div class="toggle on" id="tSpeed"></div>
+      </div>
+      <div class="setting-row">
+        Player colour
+        <select id="selColor">
+          <option value="#534AB7">Purple</option>
+          <option value="#1D9E75">Teal</option>
+          <option value="#D85A30">Coral</option>
+          <option value="#185FA5">Blue</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn" id="btnBack">Back</button>
+    <button class="btn danger" id="btnReset">Reset progress</button>
+  </div>
+
+  <!-- Game over screen -->
+  <div id="deadScreen" class="screen" style="display:none">
+    <h1 style="font-size:22px;color:#F0997B">Game over</h1>
+    <div class="stats">
+      <div class="stat">
+        <div class="val" id="dmScore">0</div>
+        <div class="lbl">this run</div>
+      </div>
+      <div class="sep"></div>
+      <div class="stat">
+        <div class="val" id="dmBest">0</div>
+        <div class="lbl">best ever</div>
+      </div>
+    </div>
+    <button class="btn primary" id="btnReplay">Play again</button>
+    <button class="btn" id="btnMenu">Main menu</button>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('gc');
+  const ctx = canvas.getContext('2d');
+  const W = 680, H = 220;
+  canvas.width = W; canvas.height = H;
+
+  // ── Persistence ──────────────────────────────────────────────────────────
+
+  const LS = {
+    get: k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e) { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} },
+  };
+
+  let settings = LS.get('er_settings') || { particles: true, speedBoost: true, playerColor: '#534AB7' };
+  let stats    = LS.get('er_stats')    || { hi: 0, runs: 0 };
+
+  function saveSettings() { LS.set('er_settings', settings); }
+  function saveStats()    { LS.set('er_stats', stats); }
+
+  // ── Game state ───────────────────────────────────────────────────────────
+
+  const GROUND = H - 40;
+  let gameState = 'menu';
+  let score = 0, frame = 0, speed = 0;
+
+  const player = { x: 80, y: GROUND, w: 22, h: 30, vy: 0, jumping: false, legPhase: 0 };
+  let obstacles = [], particles = [];
+  let clouds = [{ x: 200, y: 30, w: 60 }, { x: 450, y: 55, w: 45 }, { x: 600, y: 25, w: 70 }];
+
+  function resetGame() {
+    score = 0; frame = 0; speed = 5;
+    player.y = GROUND; player.vy = 0; player.jumping = false; player.legPhase = 0;
+    obstacles = []; particles = [];
+  }
+
+  function startGame() {
+    resetGame();
+    gameState = 'running';
+    stats.runs++;
+    saveStats();
+    showScreen(null);
+  }
+
+  // ── Screen management ────────────────────────────────────────────────────
+
+  function showScreen(id) {
+    ['startScreen', 'settingsScreen', 'deadScreen'].forEach(s => {
+      document.getElementById(s).style.display = s === id ? 'flex' : 'none';
+    });
+  }
+
+  function showStart() {
+    gameState = 'menu';
+    document.getElementById('smHi').textContent   = Math.floor(stats.hi);
+    document.getElementById('smRuns').textContent = stats.runs;
+    showScreen('startScreen');
+  }
+
+  function showDead() {
+    gameState = 'dead';
+    document.getElementById('dmScore').textContent = Math.floor(score);
+    document.getElementById('dmBest').textContent  = Math.floor(stats.hi);
+    showScreen('deadScreen');
+  }
+
+  // ── Input ────────────────────────────────────────────────────────────────
+
+  function jump() {
+    if (gameState !== 'running') return;
+    if (!player.jumping) {
+      player.vy = -13;
+      player.jumping = true;
+      spawnParticles(player.x + player.w / 2, player.y + player.h, '#AFA9EC', 5);
+    }
+  }
+
+  document.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); jump(); } });
+  canvas.addEventListener('pointerdown', e => { e.preventDefault(); jump(); });
+
+  // ── Particles ────────────────────────────────────────────────────────────
+
+  function spawnParticles(x, y, color, n) {
+    if (!settings.particles) return;
+    for (let i = 0; i < n; i++) {
+      particles.push({ x, y, vx: (Math.random() - 0.5) * 3, vy: -(Math.random() * 3 + 1), life: 1, color, r: Math.random() * 3 + 1 });
+    }
+  }
+
+  // ── Spawning ─────────────────────────────────────────────────────────────
+
+  function spawnObstacle() {
+    const types = [{ w: 18, h: 35 }, { w: 28, h: 22 }, { w: 14, h: 48 }];
+    const t = types[Math.floor(Math.random() * types.length)];
+    obstacles.push({ x: W + 20, y: GROUND + player.h - t.h, w: t.w, h: t.h });
+  }
+
+  // ── Drawing ──────────────────────────────────────────────────────────────
+
+  function drawSky() { ctx.fillStyle = '#E6F1FB'; ctx.fillRect(0, 0, W, H); }
+
+  function drawClouds() {
+    clouds.forEach(c => {
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, c.w / 2, 14, 0, 0, Math.PI * 2);
+      ctx.ellipse(c.x - c.w / 4, c.y + 6, c.w / 3.5, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(c.x + c.w / 4, c.y + 4, c.w / 3, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawGround() {
+    ctx.fillStyle = '#B5D4F4';
+    ctx.fillRect(0, GROUND + player.h, W, H - (GROUND + player.h));
+    ctx.strokeStyle = '#378ADD'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, GROUND + player.h); ctx.lineTo(W, GROUND + player.h); ctx.stroke();
+    ctx.strokeStyle = 'rgba(55,138,221,0.3)'; ctx.lineWidth = 1;
+    const total = 50, dashLen = 30, offset = frame * speed % total;
+    for (let x = -total + offset; x < W; x += total) {
+      ctx.beginPath(); ctx.moveTo(x, GROUND + player.h + 8); ctx.lineTo(x + dashLen, GROUND + player.h + 8); ctx.stroke();
+    }
+  }
+
+  function darken(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const r = Math.max(0, (n >> 16) - 40), g = Math.max(0, ((n >> 8) & 0xff) - 40), b = Math.max(0, (n & 0xff) - 40);
+    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function drawPlayer() {
+    const { x: px, y: py, w: pw, h: ph } = player;
+    const col = settings.playerColor, dark = darken(col);
+    const phase = player.jumping ? 0 : player.legPhase;
+    ctx.fillStyle = dark;
+    const ls = Math.sin(phase) * 6;
+    ctx.fillRect(px + 4, py + ph - 10, 7, 10);
+    ctx.fillRect(px + pw - 11, py + ph - 10 + (player.jumping ? 0 : -ls), 7, 10);
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph - 10, 4); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(px + pw - 8, py + 9, 4, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = dark;  ctx.beginPath(); ctx.ellipse(px + pw - 8, py + 9, 2, 2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(px + 3, py + ph - 22, 10, 3);
+  }
+
+  function drawObstacle(o) {
+    ctx.fillStyle = '#D85A30'; ctx.beginPath(); ctx.roundRect(o.x, o.y, o.w, o.h, 3); ctx.fill();
+    ctx.fillStyle = '#993C1D'; ctx.fillRect(o.x + 3, o.y + 4, o.w - 6, 4);
+  }
+
+  function drawParticles() {
+    particles.forEach(p => { ctx.globalAlpha = p.life; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill(); });
+    ctx.globalAlpha = 1;
+  }
+
+  // ── Update ────────────────────────────────────────────────────────────────
+
+  function update() {
+    if (gameState !== 'running') return;
+    frame++;
+    score += speed * 0.05;
+    speed = settings.speedBoost ? 5 + score * 0.003 : 5;
+
+    player.vy += 0.7; player.y += player.vy;
+    if (player.y >= GROUND) { player.y = GROUND; player.vy = 0; player.jumping = false; }
+    if (!player.jumping) player.legPhase += 0.25;
+
+    clouds.forEach(c => { c.x -= speed * 0.3; if (c.x < -c.w - 40) c.x = W + c.w + Math.random() * 200; });
+
+    const minGap = Math.max(200, 350 - score * 0.5);
+    const lastX = obstacles.length ? obstacles[obstacles.length - 1].x : 0;
+    if (!obstacles.length || (lastX < W - minGap && Math.random() < 0.025)) spawnObstacle();
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      obstacles[i].x -= speed;
+      if (obstacles[i].x + obstacles[i].w < 0) obstacles.splice(i, 1);
+    }
+
+    particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= 0.04; });
+    particles = particles.filter(p => p.life > 0);
+
+    for (const o of obstacles) {
+      const pad = 3;
+      if (player.x + pad < o.x + o.w && player.x + player.w - pad > o.x &&
+          player.y + pad < o.y + o.h && player.y + player.h > o.y + pad) {
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#F0997B', 12);
+        if (score > stats.hi) { stats.hi = score; saveStats(); }
+        document.getElementById('hiDisplay').textContent = 'Best: ' + Math.floor(stats.hi);
+        showDead();
+        return;
+      }
+    }
+
+    document.getElementById('scoreDisplay').textContent = 'Score: ' + Math.floor(score);
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  function render() {
+    drawSky(); drawClouds(); drawGround();
+    obstacles.forEach(drawObstacle);
+    drawPlayer(); drawParticles();
+  }
+
+  function loop() { update(); render(); requestAnimationFrame(loop); }
+
+  // ── Button wiring ─────────────────────────────────────────────────────────
+
+  document.getElementById('btnPlay').onclick    = startGame;
+  document.getElementById('btnReplay').onclick  = startGame;
+  document.getElementById('btnMenu').onclick    = showStart;
+  document.getElementById('btnSettings').onclick = () => { applySettingsUI(); showScreen('settingsScreen'); };
+  document.getElementById('btnBack').onclick    = () => showScreen('startScreen');
+  document.getElementById('btnReset').onclick   = () => {
+    if (confirm('Reset all progress?')) { stats = { hi: 0, runs: 0 }; saveStats(); showStart(); }
+  };
+
+  function applySettingsUI() {
+    document.getElementById('tParticles').className = 'toggle' + (settings.particles  ? ' on' : '');
+    document.getElementById('tSpeed').className     = 'toggle' + (settings.speedBoost ? ' on' : '');
+    document.getElementById('selColor').value = settings.playerColor;
+  }
+
+  function wireToggle(id, key) {
+    document.getElementById(id).onclick = function () {
+      settings[key] = !settings[key];
+      this.className = 'toggle' + (settings[key] ? ' on' : '');
+      saveSettings();
+    };
+  }
+  wireToggle('tParticles', 'particles');
+  wireToggle('tSpeed', 'speedBoost');
+  document.getElementById('selColor').onchange = function () { settings.playerColor = this.value; saveSettings(); };
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+
+  document.getElementById('hiDisplay').textContent = 'Best: ' + Math.floor(stats.hi);
+  showStart();
+  loop();
+</script>
+</body>
+</html>
